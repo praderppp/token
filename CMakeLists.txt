@@ -1,0 +1,27 @@
+cmake_minimum_required(VERSION 3.20)
+
+project(blinky C ASM)
+
+# STM32_Programmer_CLI's -w/-d rejects files without a recognized extension
+# (.bin/.hex/.elf/...), so the built executable itself needs a .elf suffix.
+set(CMAKE_EXECUTABLE_SUFFIX ".elf")
+
+add_executable(blinky
+    src/main.c
+    src/startup_stm32c0.c
+)
+
+target_include_directories(blinky PRIVATE inc)
+
+target_compile_definitions(blinky PRIVATE -DSTM32C011F6Ux)
+
+target_link_options(blinky PRIVATE
+    -T${CMAKE_SOURCE_DIR}/linker/STM32C0_FLASH.ld
+    -Wl,-Map=blinky.map
+)
+
+add_custom_command(TARGET blinky POST_BUILD
+    COMMAND ${CMAKE_OBJCOPY} -O binary $<TARGET_FILE:blinky> blinky.bin
+    COMMAND ${CMAKE_OBJCOPY} -O ihex   $<TARGET_FILE:blinky> blinky.hex
+    COMMAND ${CMAKE_SIZE} $<TARGET_FILE:blinky>
+)
