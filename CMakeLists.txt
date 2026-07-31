@@ -10,6 +10,8 @@ add_executable(blinky
     src/main.c
     src/startup_stm32c0.c
     src/module/gpio.c
+    src/module/adc.c
+    src/module/systick.c
 )
 
 target_include_directories(blinky PRIVATE inc)
