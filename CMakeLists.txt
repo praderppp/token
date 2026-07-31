@@ -9,6 +9,7 @@ set(CMAKE_EXECUTABLE_SUFFIX ".elf")
 add_executable(blinky
     src/main.c
     src/startup_stm32c0.c
+    src/module/gpio.c
 )
 
 target_include_directories(blinky PRIVATE inc)

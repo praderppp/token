@@ -1,6 +1,7 @@
 #include <stdint.h>
 
 #include "board.h"
+#include "module/gpio.h"
 
 static void delay(volatile uint32_t count)
 {
@@ -9,18 +10,24 @@ static void delay(volatile uint32_t count)
     }
 }
 
+static void trap_error(void)
+{
+    while (1) {
+        /* halt: peripheral init failed */
+    }
+}
+
 int main(void)
 {
-    RCC_IOPENR |= RCC_IOPENR_GPIOBEN;
-
-    /* MODER: 2 bits per pin, 01 = general purpose output */
-    GPIOB_MODER &= ~(0x3u << (LED_PIN * 2u));
-    GPIOB_MODER |= (0x1u << (LED_PIN * 2u));
+    if (gpio_clock_enable(LED_PORT) != GPIO_OK ||
+        gpio_set_mode(LED_PORT, LED_PIN, GPIO_MODE_OUTPUT) != GPIO_OK) {
+        trap_error();
+    }
 
     while (1) {
-        GPIOB_BSRR = (1u << LED_PIN);         /* set PB6 high: LED off (active-low) */
+        gpio_set(LED_PORT, LED_PIN);   /* LED off (active-low) */
         delay(200000);
-        GPIOB_BSRR = (1u << (LED_PIN + 16u)); /* reset PB6 low: LED on (active-low) */
+        gpio_clear(LED_PORT, LED_PIN); /* LED on (active-low) */
         delay(200000);
     }
 }
