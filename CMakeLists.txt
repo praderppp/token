@@ -13,6 +13,7 @@ set(BOARD "STM32C0116_DK" CACHE STRING "Target board (see inc/boards/)")
 add_executable(blinky
     src/main.c
     src/startup_stm32c0.c
+    src/mmio.c
     src/module/gpio.c
     src/module/adc.c
     src/module/systick.c

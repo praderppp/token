@@ -5,6 +5,7 @@
 #define SYSTICK_OK                 0
 #define SYSTICK_ERR_INVALID_RELOAD -1
 #define SYSTICK_ERR_NOT_STARTED    -2
+#define SYSTICK_ERR_TIMEOUT        -3
 
 /*
  * Configures and starts the Cortex-M0+ SysTick timer as a free-running
@@ -22,9 +23,11 @@ int systick_start(uint32_t reload_ticks);
 
 /*
  * Blocks until the SysTick timer completes one full period, i.e. until
- * it has counted down from its reload value to 0 and wrapped.
+ * it has counted down from its reload value to 0 and wrapped, or until
+ * a bounded number of polls have elapsed without that happening.
  *
- * Returns SYSTICK_OK once a period has elapsed, or
- * SYSTICK_ERR_NOT_STARTED if systick_start() has not been called.
+ * Returns SYSTICK_OK once a period has elapsed, SYSTICK_ERR_NOT_STARTED
+ * if systick_start() has not been called, or SYSTICK_ERR_TIMEOUT if the
+ * period never completes (e.g. the timer stopped counting).
  */
 int systick_wait_period(void);
