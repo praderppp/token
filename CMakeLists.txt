@@ -6,6 +6,10 @@ project(blinky C ASM)
 # (.bin/.hex/.elf/...), so the built executable itself needs a .elf suffix.
 set(CMAKE_EXECUTABLE_SUFFIX ".elf")
 
+# Selects inc/boards/<board>.h via inc/board.h's dispatcher (see there).
+# Override with e.g. `cmake -DBOARD=NUCLEO_C011K4 ..`.
+set(BOARD "STM32C0116_DK" CACHE STRING "Target board (see inc/boards/)")
+
 add_executable(blinky
     src/main.c
     src/startup_stm32c0.c
@@ -16,7 +20,7 @@ add_executable(blinky
 
 target_include_directories(blinky PRIVATE inc)
 
-target_compile_definitions(blinky PRIVATE -DSTM32C011F6Ux)
+target_compile_definitions(blinky PRIVATE -DSTM32C011F6Ux -DBOARD_${BOARD})
 
 target_link_options(blinky PRIVATE
     -T${CMAKE_SOURCE_DIR}/linker/STM32C0_FLASH.ld
