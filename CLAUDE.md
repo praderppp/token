@@ -26,6 +26,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `inc/boards/` has one header per physical board (e.g. `stm32c0116_dk.h`, `nucleo_c011k4.h`), each defining that board's wiring (`LED_PORT`/`LED_PIN`, and other peripheral pin assignments as they're added) in terms of module-level types, same as `board.h`'s old role.
 - `inc/board.h` is a dispatcher: it `#include`s the right `inc/boards/*.h` based on which `BOARD_<NAME>` preprocessor macro is defined, and `#error`s if none is. The macro comes from `CMakeLists.txt`'s `BOARD` cache variable (default `STM32C0116_DK`), which is translated into `-DBOARD_${BOARD}`. Override at configure time, e.g. `cmake -DBOARD=NUCLEO_C011K4 ..`.
 - When adding a new board, add `inc/boards/<name>.h` and a matching `#elif defined(BOARD_<NAME>)` branch in `inc/board.h`.
+- `LED_PORT`/`LED_PIN` are **optional**: a board with no LED fitted (e.g. a bare chip on a breadboard) leaves them undefined and `main.c` compiles the heartbeat out. Boards whose LED is active-low also define `LED_ACTIVE_LOW`; polarity lives in the board header, never in `main.c`.
+- Boards on a part with less than 32 KB flash must add a `BOARD`-keyed branch in `CMakeLists.txt` setting `FLASH_SIZE` (and `PART_DEFINE`). That value is substituted into `linker/STM32C0_FLASH.ld.in`, so the linker fails with `region FLASH overflowed` rather than producing an image too large for the real part. Edit the `.ld.in` template, never the copy generated into the build directory.
+- Pin *numbers* are package-specific and must not be carried between packages: the STM32C011 TSSOP-20 and UFQFPN-20 parts share signal order but their numbering origin differs (UFQFPN pin N = TSSOP pin ((N+1) mod 20)+1). Record the pin map in the board header, as `inc/boards/breadboard_c011f4p6.h` does.
 
 ## Public function API conventions
 

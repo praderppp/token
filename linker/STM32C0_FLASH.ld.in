@@ -1,8 +1,12 @@
 ENTRY(Reset_Handler)
 
+/* Generated from linker/STM32C0_FLASH.ld.in by CMake; edit the template,
+ * not the copy in the build directory. FLASH_SIZE comes from the selected
+ * BOARD (see CMakeLists.txt) so a smaller-flash part is enforced here rather
+ * than overflowing silently at flash time. */
 MEMORY
 {
-  FLASH (rx)  : ORIGIN = 0x8000000, LENGTH = 0x8000
+  FLASH (rx)  : ORIGIN = 0x8000000, LENGTH = @FLASH_SIZE@
   RAM   (rwx) : ORIGIN = 0x20000000,   LENGTH = 0x1800
 }
 

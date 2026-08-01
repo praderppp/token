@@ -25,6 +25,44 @@ static void trap_error(void)
     }
 }
 
+/*
+ * Boards with no LED fitted simply leave LED_PORT undefined, and the
+ * heartbeat compiles away to nothing. LED_ACTIVE_LOW selects polarity, since
+ * that differs between boards.
+ */
+#if defined(LED_PORT)
+static int led_init(void)
+{
+    int err = gpio_clock_enable(LED_PORT);
+    if (err != GPIO_OK) {
+        return err;
+    }
+    return gpio_set_mode(LED_PORT, LED_PIN, GPIO_MODE_OUTPUT);
+}
+
+static void led_write(int on)
+{
+#if defined(LED_ACTIVE_LOW)
+    on = !on;
+#endif
+    if (on) {
+        gpio_set(LED_PORT, LED_PIN);
+    } else {
+        gpio_clear(LED_PORT, LED_PIN);
+    }
+}
+#else
+static int led_init(void)
+{
+    return GPIO_OK;
+}
+
+static void led_write(int on)
+{
+    (void)on;
+}
+#endif
+
 static void uart_pins_init(void)
 {
 #if defined(BOARD_NEEDS_PA11_PA12_REMAP)
@@ -65,8 +103,7 @@ static void drain_rx(void)
 
 int main(void)
 {
-    if (gpio_clock_enable(LED_PORT) != GPIO_OK ||
-        gpio_set_mode(LED_PORT, LED_PIN, GPIO_MODE_OUTPUT) != GPIO_OK ||
+    if (led_init() != GPIO_OK ||
         adc_init() != ADC_OK) {
         trap_error();
     }
@@ -86,11 +123,11 @@ int main(void)
             tx_count++;
         }
 
-        gpio_set(LED_PORT, LED_PIN); /* LED off (active-low) */
+        led_write(0);
         systick_wait_period();
         drain_rx();
 
-        gpio_clear(LED_PORT, LED_PIN); /* LED on (active-low) */
+        led_write(1);
         systick_wait_period();
         drain_rx();
     }

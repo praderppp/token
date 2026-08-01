@@ -3,8 +3,9 @@
 #include "module/gpio.h"
 
 /* STM32C0116-DK: user LED LD3 is on PB6, active-low (write 0 to light it). */
-#define LED_PORT GPIO_PORT_B
-#define LED_PIN  6u
+#define LED_PORT       GPIO_PORT_B
+#define LED_PIN        6u
+#define LED_ACTIVE_LOW 1
 
 /*
  * The STM32C011F6U6 is UFQFPN20, where PA9/PA10 are not bonded out: their
