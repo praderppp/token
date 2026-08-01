@@ -7,3 +7,15 @@
  * yet verified against physical hardware — no board of this type on hand. */
 #define LED_PORT GPIO_PORT_A
 #define LED_PIN  5u
+
+/*
+ * USART1 on PA9/PA10 (alternate function 1). The STM32C011K4 is a 32-pin
+ * package that bonds PA9/PA10 directly, so no PA11/PA12 remap is needed --
+ * hence no BOARD_NEEDS_PA11_PA12_REMAP here. Not verified against physical
+ * hardware; no board of this type on hand.
+ */
+#define UART_PORT   GPIO_PORT_A
+#define UART_TX_PIN 9u
+#define UART_RX_PIN 10u
+#define UART_AF     1u
+#define UART_BAUD   115200u
