@@ -10,8 +10,14 @@
 
 #define GPIO_MODER_OFFSET 0x00u
 #define GPIO_BSRR_OFFSET  0x18u
+#define GPIO_AFRL_OFFSET  0x20u
+#define GPIO_AFRH_OFFSET  0x24u
 
 #define GPIO_PIN_COUNT 16u
+#define GPIO_AF_MAX    15u
+
+/* AFRL covers pins 0-7, AFRH pins 8-15; 4 bits per pin in each. */
+#define GPIO_AFR_PINS_PER_REG 8u
 
 static int gpio_base(gpio_port_t port, uint32_t *base)
 {
@@ -61,6 +67,31 @@ int gpio_set_mode(gpio_port_t port, uint32_t pin, gpio_mode_t mode)
     moder &= ~(0x3u << (pin * 2u));
     moder |= ((uint32_t)mode << (pin * 2u));
     mmio_write32(moder_addr, moder);
+    return GPIO_OK;
+}
+
+int gpio_set_alternate_function(gpio_port_t port, uint32_t pin, uint32_t af)
+{
+    uint32_t base;
+    int err = gpio_base(port, &base);
+    if (err != GPIO_OK) {
+        return err;
+    }
+    if (pin >= GPIO_PIN_COUNT) {
+        return GPIO_ERR_INVALID_PIN;
+    }
+    if (af > GPIO_AF_MAX) {
+        return GPIO_ERR_INVALID_AF;
+    }
+
+    uint32_t afr_addr = base + ((pin < GPIO_AFR_PINS_PER_REG) ? GPIO_AFRL_OFFSET
+                                                              : GPIO_AFRH_OFFSET);
+    uint32_t shift = (pin % GPIO_AFR_PINS_PER_REG) * 4u;
+
+    uint32_t afr = mmio_read32(afr_addr);
+    afr &= ~(0xFu << shift);
+    afr |= (af << shift);
+    mmio_write32(afr_addr, afr);
     return GPIO_OK;
 }
 

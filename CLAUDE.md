@@ -13,6 +13,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - When adding a new peripheral, add `inc/module/<peripheral>.h` + `src/module/<peripheral>.c` following the same pattern as `gpio.h`/`gpio.c`, and register the new `.c` file in `CMakeLists.txt`.
 - Peripheral modules must not dereference register addresses directly (no `*(volatile uint32_t *)addr`); route every read/write through `mmio_read32()`/`mmio_write32()`/`mmio_read16()` (`inc/mmio.h`). This is what makes the module testable — see "Unit tests" below. `mmio.h`/`mmio.c` sit alongside `board.h`, not inside `inc/module/`: it's a shared primitive peripheral modules build on, not a peripheral itself, and (an address+value pair having no meaningful invalid-argument case) it's exempt from the int-error-code convention below.
 - Polling loops that wait on a hardware condition (a register bit, a flag) must be bounded with a fixed iteration timeout and a corresponding error code — never an unbounded `while`. Size the bound with real margin above the longest legitimate wait (see `systick.c`'s `SYSTICK_POLL_TIMEOUT` for the reasoning), not copied from another module's constant.
+- Putting a pin on a peripheral takes **two** calls, not one: `gpio_set_alternate_function()` picks which function (writing AFRL/AFRH), and `gpio_set_mode(..., GPIO_MODE_ALTERNATE)` switches the pin to it (writing MODER). Doing only the second leaves the pin on alternate function 0 — usually the wrong peripheral, with no error reported.
+
+## Package pin remapping (PA9/PA10)
+
+- **The STM32C011F6U6 is UFQFPN20, which does not bond out PA9 or PA10.** Their signals — including USART1 TX/RX — only reach a pad after `syscfg_remap_pa11_pa12()` routes them onto the physical PA11/PA12 pads. The remap is **off at reset**, and skipping it produces no error anywhere: the peripheral configures normally and is simply, silently dead. Suspect this first when a PA9/PA10 peripheral does nothing.
+- This is a property of the *package*, not of the Discovery board, so it applies equally to a bare chip on a breadboard. Boards declare the need with `BOARD_NEEDS_PA11_PA12_REMAP` in their `inc/boards/*.h`; larger packages that bond PA9/PA10 directly leave it undefined.
+- To confirm over SWD that it actually took effect, read `SYSCFG_CFGR1` at `0x40010000` and check bits 3 and 4 are set.
 
 ## Board selection
 

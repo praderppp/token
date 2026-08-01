@@ -5,3 +5,18 @@
 /* STM32C0116-DK: user LED LD3 is on PB6, active-low (write 0 to light it). */
 #define LED_PORT GPIO_PORT_B
 #define LED_PIN  6u
+
+/*
+ * The STM32C011F6U6 is UFQFPN20, where PA9/PA10 are not bonded out: their
+ * signals are only reachable by remapping them onto the PA11/PA12 pads.
+ * Applies to the bare chip too, e.g. on a breadboard, since this is a
+ * property of the package rather than of the Discovery board.
+ */
+#define BOARD_NEEDS_PA11_PA12_REMAP 1
+
+/* USART1 on PA9/PA10 (alternate function 1), reached via the remap above. */
+#define UART_PORT    GPIO_PORT_A
+#define UART_TX_PIN  9u
+#define UART_RX_PIN  10u
+#define UART_AF      1u
+#define UART_BAUD    115200u
