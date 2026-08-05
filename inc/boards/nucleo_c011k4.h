@@ -3,8 +3,9 @@
 #include "module/gpio.h"
 
 /* NUCLEO-C011K4 (Nucleo-32, MB1180 reference design per UM1956): user LED
- * LD4 is on PA5, active-high (write 1 to light it). Pin assignment not
- * yet verified against physical hardware — no board of this type on hand. */
+ * LD4 is on PA5, active-high (write 1 to light it), so LED_ACTIVE_LOW is
+ * deliberately not defined here. Pin assignment not yet verified against
+ * physical hardware — no board of this type on hand. */
 #define LED_PORT GPIO_PORT_A
 #define LED_PIN  5u
 
@@ -14,8 +15,8 @@
  * hence no BOARD_NEEDS_PA11_PA12_REMAP here. Not verified against physical
  * hardware; no board of this type on hand.
  */
-#define UART_PORT   GPIO_PORT_A
-#define UART_TX_PIN 9u
-#define UART_RX_PIN 10u
-#define UART_AF     1u
-#define UART_BAUD   115200u
+#define UART1_PORT   GPIO_PORT_A
+#define UART1_TX_PIN 9u
+#define UART1_RX_PIN 10u
+#define UART1_AF     1u
+#define UART1_BAUD   115200u

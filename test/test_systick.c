@@ -78,3 +78,51 @@ void test_systick_wait_period_timeout_when_countflag_never_sets(void)
 
     TEST_ASSERT_EQUAL_INT(SYSTICK_ERR_TIMEOUT, systick_wait_period());
 }
+
+void test_systick_period_elapsed_null_arg_rejected(void)
+{
+    TEST_ASSERT_EQUAL_INT(SYSTICK_ERR_NULL_ARG, systick_period_elapsed(0));
+}
+
+void test_systick_period_elapsed_not_started(void)
+{
+    int elapsed = 42;
+    mmio_read32_ExpectAndReturn(SYST_CSR_ADDR, 0x00000000u); /* ENABLE clear */
+
+    TEST_ASSERT_EQUAL_INT(SYSTICK_ERR_NOT_STARTED, systick_period_elapsed(&elapsed));
+    TEST_ASSERT_EQUAL_INT(42, elapsed); /* left unmodified on error */
+}
+
+void test_systick_period_elapsed_reports_zero_before_boundary(void)
+{
+    int elapsed = 42;
+    mmio_read32_ExpectAndReturn(SYST_CSR_ADDR, 0x00000005u); /* enabled, no flag */
+
+    TEST_ASSERT_EQUAL_INT(SYSTICK_OK, systick_period_elapsed(&elapsed));
+    TEST_ASSERT_EQUAL_INT(0, elapsed);
+}
+
+void test_systick_period_elapsed_reports_one_on_boundary(void)
+{
+    int elapsed = 0;
+    mmio_read32_ExpectAndReturn(SYST_CSR_ADDR, 0x00010005u); /* COUNTFLAG set */
+
+    TEST_ASSERT_EQUAL_INT(SYSTICK_OK, systick_period_elapsed(&elapsed));
+    TEST_ASSERT_EQUAL_INT(1, elapsed);
+}
+
+void test_systick_period_elapsed_reads_csr_once_per_call(void)
+{
+    /*
+     * COUNTFLAG clears on read, so a second read inside one call would discard
+     * a period boundary. Exactly one read per call is the contract.
+     */
+    int elapsed = 0;
+    mmio_read32_ExpectAndReturn(SYST_CSR_ADDR, 0x00010005u);
+    TEST_ASSERT_EQUAL_INT(SYSTICK_OK, systick_period_elapsed(&elapsed));
+    TEST_ASSERT_EQUAL_INT(1, elapsed);
+
+    mmio_read32_ExpectAndReturn(SYST_CSR_ADDR, 0x00000005u);
+    TEST_ASSERT_EQUAL_INT(SYSTICK_OK, systick_period_elapsed(&elapsed));
+    TEST_ASSERT_EQUAL_INT(0, elapsed);
+}

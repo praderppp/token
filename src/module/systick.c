@@ -46,3 +46,23 @@ int systick_wait_period(void)
     }
     return SYSTICK_OK;
 }
+
+int systick_period_elapsed(int *elapsed)
+{
+    if (elapsed == 0) {
+        return SYSTICK_ERR_NULL_ARG;
+    }
+
+    /*
+     * One read serves both checks: COUNTFLAG is cleared by the read, so
+     * reading CSR twice here would risk discarding a period boundary.
+     */
+    uint32_t csr = mmio_read32(SYST_CSR_ADDR);
+
+    if ((csr & SYST_CSR_ENABLE) == 0u) {
+        return SYSTICK_ERR_NOT_STARTED;
+    }
+
+    *elapsed = ((csr & SYST_CSR_COUNTFLAG) != 0u) ? 1 : 0;
+    return SYSTICK_OK;
+}
