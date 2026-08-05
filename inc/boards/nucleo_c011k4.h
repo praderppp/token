@@ -15,8 +15,8 @@
  * hence no BOARD_NEEDS_PA11_PA12_REMAP here. Not verified against physical
  * hardware; no board of this type on hand.
  */
-#define UART_PORT   GPIO_PORT_A
-#define UART_TX_PIN 9u
-#define UART_RX_PIN 10u
-#define UART_AF     1u
-#define UART_BAUD   115200u
+#define UART1_PORT   GPIO_PORT_A
+#define UART1_TX_PIN 9u
+#define UART1_RX_PIN 10u
+#define UART1_AF     1u
+#define UART1_BAUD   115200u

@@ -18,7 +18,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Package pin remapping (PA9/PA10)
 
 - **The STM32C011F6U6 is UFQFPN20, which does not bond out PA9 or PA10.** Their signals — including USART1 TX/RX — only reach a pad after `syscfg_remap_pa11_pa12()` routes them onto the physical PA11/PA12 pads. The remap is **off at reset**, and skipping it produces no error anywhere: the peripheral configures normally and is simply, silently dead. Suspect this first when a PA9/PA10 peripheral does nothing.
-- This is a property of the *package*, not of the Discovery board, so it applies equally to a bare chip on a breadboard. Boards declare the need with `BOARD_NEEDS_PA11_PA12_REMAP` in their `inc/boards/*.h`; larger packages that bond PA9/PA10 directly leave it undefined.
+- This is a property of the *package*, not of the Discovery board, so it applies equally to a bare chip on a breadboard in the same package. Boards declare the need with `BOARD_NEEDS_PA11_PA12_REMAP` in their `inc/boards/*.h`; larger packages that bond PA9/PA10 directly leave it undefined.
+- The remap is only needed when a board actually *places a peripheral on* PA9/PA10. `breadboard_c011f4p6.h` puts USART1 on PA0/PA1 and USART2 on PA4/PA5, all bonded out on TSSOP-20, so it leaves `BOARD_NEEDS_PA11_PA12_REMAP` undefined even though its package shares the constraint — and `SYSCFG_CFGR1` correctly reads `0` there. Don't read a zero on that board as a failed remap.
 - To confirm over SWD that it actually took effect, read `SYSCFG_CFGR1` at `0x40010000` and check bits 3 and 4 are set.
 
 ## Board selection
@@ -32,6 +33,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Public function API conventions
 
+- `uart.h`'s functions all take a `uart_id_t` (`UART_ID_1`/`UART_ID_2`) as their first argument and validate it before any other argument, returning `UART_ERR_INVALID_ID`. Board headers name their buses `UART1_*`/`UART2_*`; a board that breaks out only one leaves `UART2_PORT` undefined and `main.c` compiles the second link out. Note the two buses can need **different** alternate functions (on TSSOP-20: USART1 is AF4 on PA0/PA1, USART2 is AF1 on PA4/PA5), so AF is per-bus, never board-wide.
 - Every public function declared in `inc/module/*.h` returns `int` as an error code: `0` for success, a negative module-specific code for failure (e.g. invalid argument, null pointer). Define the codes as `#define <MODULE>_OK 0` / `#define <MODULE>_ERR_... -N` in that module's header, following `gpio.h`'s `GPIO_OK`/`GPIO_ERR_*` pattern. Validate arguments (enum range, pointer non-null, etc.) at the top of the function and return the matching error code instead of acting on bad input.
 - Every public function declared in `inc/module/*.h` gets a comment directly above its prototype stating what it does, each parameter, and what the return value means (success value and every error code it can return). Follow the style already used in `gpio.h`.
 

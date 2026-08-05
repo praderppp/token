@@ -18,6 +18,15 @@ static volatile uint32_t rx_count;  /* bytes received from the peer */
 static volatile uint32_t rx_last;   /* most recently received byte */
 static volatile uint32_t rx_errors; /* receive errors, e.g. overruns */
 
+#if defined(UART2_PORT)
+/* Second bus, on boards that break one out. Nothing is transmitted on it
+ * yet; it is drained each loop so a peer talking to it cannot leave the
+ * receiver parked in permanent overrun. */
+static volatile uint32_t rx2_count;
+static volatile uint32_t rx2_last;
+static volatile uint32_t rx2_errors;
+#endif
+
 static void trap_error(void)
 {
     while (1) {
@@ -63,7 +72,12 @@ static void led_write(int on)
 }
 #endif
 
-static void uart_pins_init(void)
+/*
+ * Only needed on packages that do not bond out PA9/PA10, and then only
+ * because the UART is placed there. Boards that put their USARTs on directly
+ * bonded pins leave BOARD_NEEDS_PA11_PA12_REMAP undefined and skip this.
+ */
+static void uart_remap_init(void)
 {
 #if defined(BOARD_NEEDS_PA11_PA12_REMAP)
     /* Without this the UART pins reach no package pad and the link is
@@ -73,32 +87,52 @@ static void uart_pins_init(void)
         trap_error();
     }
 #endif
+}
 
-    if (gpio_clock_enable(UART_PORT) != GPIO_OK ||
-        gpio_set_alternate_function(UART_PORT, UART_TX_PIN, UART_AF) != GPIO_OK ||
-        gpio_set_alternate_function(UART_PORT, UART_RX_PIN, UART_AF) != GPIO_OK ||
-        gpio_set_mode(UART_PORT, UART_TX_PIN, GPIO_MODE_ALTERNATE) != GPIO_OK ||
-        gpio_set_mode(UART_PORT, UART_RX_PIN, GPIO_MODE_ALTERNATE) != GPIO_OK) {
+/*
+ * Putting a pin on a USART takes both calls: the alternate function number
+ * selects which peripheral, and the mode switch actually routes the pin to
+ * it. The two USARTs can sit on different alternate functions, so `af` is
+ * per-bus rather than a single board-wide constant.
+ */
+static void uart_pins_init(gpio_port_t port, uint32_t tx_pin, uint32_t rx_pin,
+                           uint32_t af)
+{
+    if (gpio_clock_enable(port) != GPIO_OK ||
+        gpio_set_alternate_function(port, tx_pin, af) != GPIO_OK ||
+        gpio_set_alternate_function(port, rx_pin, af) != GPIO_OK ||
+        gpio_set_mode(port, tx_pin, GPIO_MODE_ALTERNATE) != GPIO_OK ||
+        gpio_set_mode(port, rx_pin, GPIO_MODE_ALTERNATE) != GPIO_OK) {
         trap_error();
     }
 }
 
-/* Consume everything the peer has sent since the last poll. */
-static void drain_rx(void)
+/* Consume everything the peer has sent on `uart` since the last poll. */
+static void drain_rx(uart_id_t uart, volatile uint32_t *count,
+                     volatile uint32_t *last, volatile uint32_t *errors)
 {
     uint8_t byte;
     for (;;) {
-        int err = uart_read_byte(&byte);
+        int err = uart_read_byte(uart, &byte);
         if (err == UART_OK) {
-            rx_last = byte;
-            rx_count++;
+            *last = byte;
+            (*count)++;
         } else if (err == UART_ERR_NO_DATA) {
             return;
         } else {
-            rx_errors++;
+            (*errors)++;
             return;
         }
     }
+}
+
+/* Drain every configured bus once. */
+static void drain_all_rx(void)
+{
+    drain_rx(UART_ID_1, &rx_count, &rx_last, &rx_errors);
+#if defined(UART2_PORT)
+    drain_rx(UART_ID_2, &rx2_count, &rx2_last, &rx2_errors);
+#endif
 }
 
 int main(void)
@@ -108,10 +142,28 @@ int main(void)
         trap_error();
     }
 
-    uart_pins_init();
+    uart_remap_init();
 
-    if (uart_init(CORE_CLOCK_HZ, UART_BAUD) != UART_OK ||
-        systick_start(CORE_CLOCK_HZ - 1u) != SYSTICK_OK) {
+    uart_pins_init(UART1_PORT, UART1_TX_PIN, UART1_RX_PIN, UART1_AF);
+
+    /*
+     * USART1 is on APB2 and USART2 on APB1, but neither prescaler is
+     * configured away from its reset default, so both are fed at the core
+     * clock.
+     */
+    if (uart_init(UART_ID_1, CORE_CLOCK_HZ, UART1_BAUD) != UART_OK) {
+        trap_error();
+    }
+
+#if defined(UART2_PORT)
+    uart_pins_init(UART2_PORT, UART2_TX_PIN, UART2_RX_PIN, UART2_AF);
+
+    if (uart_init(UART_ID_2, CORE_CLOCK_HZ, UART2_BAUD) != UART_OK) {
+        trap_error();
+    }
+#endif
+
+    if (systick_start(CORE_CLOCK_HZ - 1u) != SYSTICK_OK) {
         trap_error();
     }
 
@@ -119,16 +171,16 @@ int main(void)
         adc_read_vdda_mv((uint32_t *)&vdda_mv);
 
         /* Both boards run this same firmware, so each is the other's peer. */
-        if (uart_write_byte((uint8_t)tx_count) == UART_OK) {
+        if (uart_write_byte(UART_ID_1, (uint8_t)tx_count) == UART_OK) {
             tx_count++;
         }
 
         led_write(0);
         systick_wait_period();
-        drain_rx();
+        drain_all_rx();
 
         led_write(1);
         systick_wait_period();
-        drain_rx();
+        drain_all_rx();
     }
 }
