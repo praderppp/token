@@ -36,11 +36,21 @@ add_executable(blinky
     src/module/systick.c
     src/module/syscfg.c
     src/module/uart.c
+    src/module/link.c
 )
 
 target_include_directories(blinky PRIVATE inc)
 
 target_compile_definitions(blinky PRIVATE -D${PART_DEFINE} -DBOARD_${BOARD})
+
+# Chain role. A tile relays and announces; a master drives discovery on both
+# arms and publishes the two sequences. Same board and pins either way, so the
+# role is purely which image a board is carrying:
+#   cmake -B build-master -DBOARD=BREADBOARD_C011F4P6 -DROLE_MASTER=ON
+option(ROLE_MASTER "Build the chain master image instead of a tile" OFF)
+if(ROLE_MASTER)
+    target_compile_definitions(blinky PRIVATE -DROLE_MASTER)
+endif()
 
 target_link_options(blinky PRIVATE
     -T${CMAKE_BINARY_DIR}/STM32C0_FLASH.ld

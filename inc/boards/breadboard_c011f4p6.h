@@ -44,16 +44,35 @@
  * instead (see tools/monitor_boards.py).
  */
 
+/*
+ * Chain wiring is by position, not by role. At every junction between two
+ * adjacent boards, the board on the LEFT uses its USART2 pins (11/12) and the
+ * board on the RIGHT uses its USART1 pins (7/8):
+ *
+ *   [C] 11/12--7/8 [B] 11/12--7/8 [MASTER] 11/12--7/8 [A] 11/12--7/8 [D]
+ *
+ * So on the master, USART1 = left arm and USART2 = right arm. But for a tile,
+ * which port faces the master depends on which arm it is in: a left-arm tile
+ * faces the master with USART2, a right-arm tile with USART1. Neither port can
+ * be hardwired as "upstream" -- see the tile logic in main.c, which answers
+ * back out whichever port a frame arrived on.
+ *
+ * 38400 rather than 115200: RX is polled with no interrupts, so the byte
+ * period sets how much slack the superloop has. 38400 gives ~260 us per byte,
+ * comfortable for a loop measured in single-digit microseconds, while still
+ * completing a 6-deep discovery round in ~22 ms against a 50 ms budget.
+ */
+
 /* USART1 on PA0/PA1, alternate function 4. */
 #define UART1_PORT   GPIO_PORT_A
 #define UART1_TX_PIN 0u
 #define UART1_RX_PIN 1u
 #define UART1_AF     4u
-#define UART1_BAUD   115200u
+#define UART1_BAUD   38400u
 
 /* USART2 on PA4/PA5, alternate function 1 -- a different AF to USART1. */
 #define UART2_PORT   GPIO_PORT_A
 #define UART2_TX_PIN 4u
 #define UART2_RX_PIN 5u
 #define UART2_AF     1u
-#define UART2_BAUD   115200u
+#define UART2_BAUD   38400u

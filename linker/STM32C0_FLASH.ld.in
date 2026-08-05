@@ -4,13 +4,26 @@ ENTRY(Reset_Handler)
  * not the copy in the build directory. FLASH_SIZE comes from the selected
  * BOARD (see CMakeLists.txt) so a smaller-flash part is enforced here rather
  * than overflowing silently at flash time. */
+/* TILE_ID is carved off the top of flash as its own region rather than being
+ * placed at the end of FLASH. Inside FLASH it would make the linker count the
+ * whole gap below it as used (reporting ~100% however small the image is) and
+ * so destroy the overflow check this template exists to provide. Split out,
+ * FLASH still reports real code size and still errors if the image outgrows
+ * the part. */
 MEMORY
 {
-  FLASH (rx)  : ORIGIN = 0x8000000, LENGTH = @FLASH_SIZE@
-  RAM   (rwx) : ORIGIN = 0x20000000,   LENGTH = 0x1800
+  FLASH   (rx)  : ORIGIN = 0x8000000, LENGTH = @FLASH_SIZE@ - 8
+  TILE_ID (r)   : ORIGIN = 0x8000000 + @FLASH_SIZE@ - 8, LENGTH = 8
+  RAM     (rwx) : ORIGIN = 0x20000000,   LENGTH = 0x1800
 }
 
 _estack = ORIGIN(RAM) + LENGTH(RAM);
+
+/* Address of the tile ID slot, derived from the region rather than hardcoded
+ * so it follows FLASH_SIZE across the 16 KB and 32 KB parts.
+ * tools/flash_tile.py patches this slot in a copy of the image, which is what
+ * lets every tile share one build. */
+_tile_id_addr = ORIGIN(TILE_ID);
 
 SECTIONS
 {
@@ -24,6 +37,11 @@ SECTIONS
     *(.text*)
     *(.rodata*)
   } > FLASH
+
+  .tile_id :
+  {
+    KEEP(*(.tile_id))
+  } > TILE_ID
 
   _sidata = LOADADDR(.data);
 
